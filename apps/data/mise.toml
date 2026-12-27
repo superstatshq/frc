@@ -11,8 +11,12 @@ duckdb = "2.0"
 # Dagster
 [tasks.dev]
 description = "Run Dagster locally (UI at http://localhost:3000)"
-depends = [":lake:setup"]
+depends = [":lake:setup", ":pools:setup"]
 run = "uv run --group dev dg dev"
+
+[tasks."pools:setup"]
+description = "Set how many steps of each Dagster pool run at once (no limit if unset)"
+run = "uv run dagster instance concurrency set tba 2"
 
 # Lake
 [tasks."lake:setup"]
