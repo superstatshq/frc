@@ -1,4 +1,4 @@
-"""When TBA syncs. Season jobs also run every asset downstream of `tba_season`."""
+"""When TBA syncs. Each job also runs every asset downstream of what it syncs."""
 
 from datetime import UTC, datetime
 
@@ -23,7 +23,7 @@ live_sync = dg.define_asset_job(
 
 teams_daily = dg.ScheduleDefinition(
     name="teams_daily",
-    target=[tba_teams],
+    target=dg.AssetSelection.assets(tba_teams).downstream(),
     cron_schedule="0 8 * * *",
     default_status=dg.DefaultScheduleStatus.RUNNING,
 )
