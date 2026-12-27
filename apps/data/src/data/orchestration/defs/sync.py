@@ -7,7 +7,7 @@ import dagster as dg
 from data.pipeline.bronze import tba as bronze
 
 from ..partitions import seasons
-from .bronze.tba import SeasonConfig, tba_season, tba_teams
+from .bronze import SeasonConfig, tba_season, tba_teams
 
 season_sync = dg.define_asset_job(
     "season_sync",

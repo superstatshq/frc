@@ -1,4 +1,4 @@
-"""Rebuilds silver's TBA tables: reads bronze, reshapes, cleans and writes."""
+"""Rebuilds silver's tables: reads bronze, reshapes, cleans and writes."""
 
 import json
 import logging

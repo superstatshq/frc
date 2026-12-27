@@ -1,4 +1,4 @@
-"""The schemas and tables of silver's TBA data."""
+"""The schemas and tables of silver."""
 
 from typing import Any
 

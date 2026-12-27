@@ -8,7 +8,7 @@ import dagster as dg
 from data.pipeline.bronze import tba as bronze
 from data.sources.tba import TBAClient, TBATransientError
 
-from ...partitions import seasons
+from ..partitions import seasons
 
 
 class SeasonConfig(dg.Config):

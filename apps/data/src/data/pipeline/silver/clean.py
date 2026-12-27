@@ -1,4 +1,4 @@
-"""Rules that clean silver's TBA rows before they are written.
+"""Rules that clean silver's rows before they are written.
 
 They fix what TBA sends in the wrong form, drop what is not data, and leave real oddities,
 such as ties with a winner. Corrections to single records are in `overrides`.
