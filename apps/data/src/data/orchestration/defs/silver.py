@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import dagster as dg
 
 from data import lake
-from data.pipeline.silver.build import build_season, build_teams
+from data.pipeline.silver.build import Written, build_season, build_teams
 from data.pipeline.silver.reshape import SEASON_TABLES
 from data.pipeline.silver.tables import TEAMS
 
@@ -15,6 +15,14 @@ def _key(table: lake.Table) -> dg.AssetKey:
     return dg.AssetKey(table.name.split("."))
 
 
+def _metadata(written: Written, rows_label: str) -> dict[str, int]:
+    return {
+        rows_label: written.rows,
+        "dropped": written.dropped,
+        "changed": written.changed,
+    }
+
+
 @dg.asset(
     key=_key(TEAMS),
     group_name="silver",
@@ -24,13 +32,7 @@ def _key(table: lake.Table) -> dg.AssetKey:
 def teams() -> dg.MaterializeResult:
     """Every team, past and present."""
     written = build_teams()
-    return dg.MaterializeResult(
-        metadata={
-            "dagster/row_count": written.rows,
-            "dropped": written.dropped,
-            "changed": written.changed,
-        }
-    )
+    return dg.MaterializeResult(metadata=_metadata(written, "dagster/row_count"))
 
 
 @dg.multi_asset(
@@ -52,9 +54,5 @@ def season_tables(
     for table, written in build_season(int(context.partition_key)):
         yield dg.MaterializeResult(
             asset_key=_key(table),
-            metadata={
-                "dagster/partition_row_count": written.rows,
-                "dropped": written.dropped,
-                "changed": written.changed,
-            },
+            metadata=_metadata(written, "dagster/partition_row_count"),
         )
