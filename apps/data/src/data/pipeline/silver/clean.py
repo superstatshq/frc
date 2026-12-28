@@ -200,6 +200,10 @@ def clean_team(row: Row) -> Row:
     return row
 
 
+# All but offseason (99), preseason (100) and unlabeled (-1).
+_OFFICIAL_EVENT_TYPES = {0, 1, 2, 3, 4, 5, 6, 7}
+
+
 def _clean_events(tables: Tables) -> None:
     events = [
         row
@@ -208,6 +212,7 @@ def _clean_events(tables: Tables) -> None:
     ]
     for row in events:
         name = _text(row["name"]) or row["event_key"]
+        row["is_official"] = row["event_type"] in _OFFICIAL_EVENT_TYPES
         row["is_cancelled"] = name.endswith("(Cancelled)")
         short_name = _text(row["short_name"])
         if row["is_cancelled"]:

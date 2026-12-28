@@ -57,6 +57,7 @@ class Events(dy.Schema):
     country = dy.String(nullable=True)
     postal_code = dy.String(nullable=True)
     website = dy.String(nullable=True)
+    is_official = dy.Bool(nullable=False)  # not an offseason or preseason event
     is_cancelled = dy.Bool(nullable=False)
 
 
