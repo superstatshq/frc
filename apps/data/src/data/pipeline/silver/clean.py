@@ -245,6 +245,11 @@ def _clean_districts(tables: Tables) -> None:
         counts = ("dcmp_advancement_count", "cmp_advancement_count")
         if not any(row[column] for column in counts):  # not announced yet
             row.update(dict.fromkeys(counts))
+    # Until a district's first event, TBA ranks its teams by their rookie bonus alone.
+    started = {row["district_key"] for row in tables["district_ranking_events"]}
+    tables["district_rankings"] = [
+        row for row in tables["district_rankings"] if row["district_key"] in started
+    ]
 
 
 def _webcast_date(value: str, event: Row) -> str | None:

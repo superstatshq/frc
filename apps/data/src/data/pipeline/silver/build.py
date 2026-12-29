@@ -103,7 +103,13 @@ def build_season(year: int) -> Iterator[tuple[lake.Table, Written]]:
     """Rebuild a season of each table in `SEASON_TABLES`."""
     bodies = _current_bodies(year)
     events = json.loads(bodies.get(Endpoint.EVENTS.path(year=year), "[]"))
-    season = Season(year, {event["key"]: event for event in events}, bodies)
+    districts = json.loads(bodies.get(Endpoint.DISTRICTS.path(year=year), "[]"))
+    season = Season(
+        year,
+        events={event["key"]: event for event in events},
+        districts={district["key"]: district for district in districts},
+        bodies=bodies,
+    )
     # Clean the tables together, as some rules for one need another.
     rows = {
         table.name.removeprefix("silver."): list(reshape(season))

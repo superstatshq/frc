@@ -10,6 +10,8 @@ from data import lake
 from data.sources.tba import Endpoint
 
 from .tables import (
+    DISTRICT_RANKING_EVENTS,
+    DISTRICT_RANKINGS,
     DISTRICTS,
     EVENT_ALLIANCE_TEAMS,
     EVENT_ALLIANCES,
@@ -29,16 +31,26 @@ from .tables import (
 
 @dataclass(frozen=True)
 class Season:
-    """A season's listed events by key, and its response bodies by path."""
+    """A season's listed events and districts by key, and its response bodies by path."""
 
     year: int
     events: dict[str, Any]
+    districts: dict[str, Any]
     bodies: dict[str, str]
 
-    def each(self, endpoint: Endpoint) -> Iterator[tuple[str, Any]]:
+    def each_event(self, endpoint: Endpoint) -> Iterator[tuple[str, Any]]:
         """Each listed event's key and response, skipping empty ones."""
-        for key in self.events:
-            body = self.bodies.get(endpoint.path(event_key=key))
+        return self._each(endpoint, "event_key", self.events)
+
+    def each_district(self, endpoint: Endpoint) -> Iterator[tuple[str, Any]]:
+        """Each listed district's key and response, skipping empty ones."""
+        return self._each(endpoint, "district_key", self.districts)
+
+    def _each(
+        self, endpoint: Endpoint, param: str, keys: Iterable[str]
+    ) -> Iterator[tuple[str, Any]]:
+        for key in keys:
+            body = self.bodies.get(endpoint.path(**{param: key}))
             if body is not None and (data := json.loads(body)):
                 yield key, data
 
@@ -66,16 +78,46 @@ def _timestamp(seconds: int | None) -> datetime | None:
 
 
 def _districts(season: Season) -> Iterator[Row]:
-    path = Endpoint.DISTRICTS.path(year=season.year)
-    for district in json.loads(season.bodies.get(path, "[]")):
+    for key, district in season.districts.items():
         counts = district["official_advancement_counts"] or {}
         yield {
-            "district_key": district["key"],
+            "district_key": key,
             "abbreviation": district["abbreviation"],
             "name": district["display_name"],
             "dcmp_advancement_count": counts.get("dcmp"),
             "cmp_advancement_count": counts.get("cmp"),
         }
+
+
+def _district_rankings(season: Season) -> Iterator[Row]:
+    for district_key, rankings in season.each_district(Endpoint.DISTRICT_RANKINGS):
+        for ranking in rankings:
+            yield {
+                "district_key": district_key,
+                "team_key": ranking["team_key"],
+                "rank": ranking["rank"],
+                "point_total": ranking["point_total"],
+                "rookie_bonus": ranking["rookie_bonus"],
+                "other_bonus": ranking.get("other_bonus"),
+                "adjustments": ranking["adjustments"],
+            }
+
+
+def _district_ranking_events(season: Season) -> Iterator[Row]:
+    for district_key, rankings in season.each_district(Endpoint.DISTRICT_RANKINGS):
+        for ranking in rankings:
+            for event in ranking["event_points"]:
+                yield {
+                    "district_key": district_key,
+                    "team_key": ranking["team_key"],
+                    "event_key": event["event_key"],
+                    "is_district_cmp": event["district_cmp"],
+                    "qual_points": event["qual_points"],
+                    "alliance_points": event["alliance_points"],
+                    "elim_points": event["elim_points"],
+                    "award_points": event["award_points"],
+                    "total_points": event["total"],
+                }
 
 
 def _events(season: Season) -> Iterator[Row]:
@@ -120,7 +162,7 @@ def _event_webcasts(season: Season) -> Iterator[Row]:
 
 
 def _event_teams(season: Season) -> Iterator[Row]:
-    for event_key, team_keys in season.each(Endpoint.EVENT_TEAMS):
+    for event_key, team_keys in season.each_event(Endpoint.EVENT_TEAMS):
         # TBA renames teams, e.g. `frc9971` to `frc971B`, in every response but this one.
         renamed = season.events[event_key]["remap_teams"] or {}
         for team_key in sorted({renamed.get(key, key) for key in team_keys}):
@@ -128,7 +170,7 @@ def _event_teams(season: Season) -> Iterator[Row]:
 
 
 def _matches(season: Season) -> Iterator[Row]:
-    for event_key, matches in season.each(Endpoint.EVENT_MATCHES):
+    for event_key, matches in season.each_event(Endpoint.EVENT_MATCHES):
         for match in matches:
             yield {
                 "match_key": match["key"],
@@ -145,7 +187,7 @@ def _matches(season: Season) -> Iterator[Row]:
 
 
 def _match_alliances(season: Season) -> Iterator[Row]:
-    for event_key, matches in season.each(Endpoint.EVENT_MATCHES):
+    for event_key, matches in season.each_event(Endpoint.EVENT_MATCHES):
         for match in matches:
             breakdown = match["score_breakdown"] or {}
             # 2015 has coopertition beside the alliances, as it counts for both.
@@ -164,7 +206,7 @@ def _match_alliances(season: Season) -> Iterator[Row]:
 
 
 def _match_alliance_teams(season: Season) -> Iterator[Row]:
-    for event_key, matches in season.each(Endpoint.EVENT_MATCHES):
+    for event_key, matches in season.each_event(Endpoint.EVENT_MATCHES):
         for match in matches:
             for color, alliance in match["alliances"].items():
                 for position, team_key in enumerate(alliance["team_keys"], start=1):
@@ -180,7 +222,7 @@ def _match_alliance_teams(season: Season) -> Iterator[Row]:
 
 
 def _match_videos(season: Season) -> Iterator[Row]:
-    for event_key, matches in season.each(Endpoint.EVENT_MATCHES):
+    for event_key, matches in season.each_event(Endpoint.EVENT_MATCHES):
         for match in matches:
             for position, video in enumerate(match["videos"], start=1):
                 yield {
@@ -193,7 +235,7 @@ def _match_videos(season: Season) -> Iterator[Row]:
 
 
 def _event_rankings(season: Season) -> Iterator[Row]:
-    for event_key, response in season.each(Endpoint.EVENT_RANKINGS):
+    for event_key, response in season.each_event(Endpoint.EVENT_RANKINGS):
         for ranking in response["rankings"]:
             record = ranking["record"] or {}
             yield {
@@ -217,7 +259,7 @@ _STATS = {
 
 
 def _event_ranking_stats(season: Season) -> Iterator[Row]:
-    for event_key, response in season.each(Endpoint.EVENT_RANKINGS):
+    for event_key, response in season.each_event(Endpoint.EVENT_RANKINGS):
         for is_extra, (values, info) in _STATS.items():
             names = [stat["name"] for stat in response[info] or []]
             for ranking in response["rankings"]:
@@ -233,7 +275,7 @@ def _event_ranking_stats(season: Season) -> Iterator[Row]:
 
 
 def _event_alliances(season: Season) -> Iterator[Row]:
-    for event_key, alliances in season.each(Endpoint.EVENT_ALLIANCES):
+    for event_key, alliances in season.each_event(Endpoint.EVENT_ALLIANCES):
         for number, alliance in enumerate(alliances, start=1):
             status = alliance.get("status") or {}
             record = status.get("record") or {}
@@ -252,7 +294,7 @@ def _event_alliances(season: Season) -> Iterator[Row]:
 
 
 def _event_alliance_teams(season: Season) -> Iterator[Row]:
-    for event_key, alliances in season.each(Endpoint.EVENT_ALLIANCES):
+    for event_key, alliances in season.each_event(Endpoint.EVENT_ALLIANCES):
         for number, alliance in enumerate(alliances, start=1):
             teams = [(team_key, None) for team_key in alliance["picks"]]
             if backup := alliance.get("backup"):
@@ -269,7 +311,7 @@ def _event_alliance_teams(season: Season) -> Iterator[Row]:
 
 
 def _event_awards(season: Season) -> Iterator[Row]:
-    for event_key, awards in season.each(Endpoint.EVENT_AWARDS):
+    for event_key, awards in season.each_event(Endpoint.EVENT_AWARDS):
         for award in awards:
             for position, recipient in enumerate(award["recipient_list"], start=1):
                 yield {
@@ -284,6 +326,8 @@ def _event_awards(season: Season) -> Iterator[Row]:
 
 SEASON_TABLES: dict[lake.Table, Callable[[Season], Iterator[Row]]] = {
     DISTRICTS: _districts,
+    DISTRICT_RANKINGS: _district_rankings,
+    DISTRICT_RANKING_EVENTS: _district_ranking_events,
     EVENTS: _events,
     EVENT_WEBCASTS: _event_webcasts,
     EVENT_TEAMS: _event_teams,

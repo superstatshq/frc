@@ -33,6 +33,36 @@ class Districts(dy.Schema):
     cmp_advancement_count = dy.Int16(nullable=True)
 
 
+class DistrictRankings(dy.Schema):
+    """Left out for seasons without district points: 2021, and any yet to start."""
+
+    season = dy.Int16(nullable=False)
+    district_key = dy.String(primary_key=True)
+    team_key = dy.String(primary_key=True)
+    base_team_key = dy.String(nullable=False)
+    rank = dy.Int16(nullable=False)
+    point_total = dy.Int16(nullable=False)  # of its events, bonuses and adjustments
+    rookie_bonus = dy.Int16(nullable=False)
+    other_bonus = dy.Int16(nullable=True)  # 2022 only
+    adjustments = dy.Int16(nullable=False)  # can be negative
+
+
+class DistrictRankingEvents(dy.Schema):
+    """One row per event that counts toward a team's `point_total`."""
+
+    season = dy.Int16(nullable=False)
+    district_key = dy.String(primary_key=True)
+    team_key = dy.String(primary_key=True)
+    event_key = dy.String(primary_key=True)
+    base_team_key = dy.String(nullable=False)
+    is_district_cmp = dy.Bool(nullable=False)  # or one of its divisions
+    qual_points = dy.Int16(nullable=False)
+    alliance_points = dy.Int16(nullable=False)
+    elim_points = dy.Int16(nullable=False)
+    award_points = dy.Int16(nullable=False)
+    total_points = dy.Int16(nullable=False)
+
+
 class Events(dy.Schema):
     season = dy.Int16(nullable=False)
     event_key = dy.String(primary_key=True)
@@ -192,6 +222,16 @@ class EventAwards(dy.Schema):
 TEAMS = lake.Table("silver.teams", Teams)
 DISTRICTS = lake.Table(
     "silver.districts", Districts, partition_by=Districts.season.name
+)
+DISTRICT_RANKINGS = lake.Table(
+    "silver.district_rankings",
+    DistrictRankings,
+    partition_by=DistrictRankings.season.name,
+)
+DISTRICT_RANKING_EVENTS = lake.Table(
+    "silver.district_ranking_events",
+    DistrictRankingEvents,
+    partition_by=DistrictRankingEvents.season.name,
 )
 EVENTS = lake.Table("silver.events", Events, partition_by=Events.season.name)
 EVENT_WEBCASTS = lake.Table(
