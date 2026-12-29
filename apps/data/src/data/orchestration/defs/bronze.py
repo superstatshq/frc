@@ -64,7 +64,7 @@ def tba_teams(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
 def tba_season(
     context: dg.AssetExecutionContext, config: SeasonConfig
 ) -> dg.MaterializeResult:
-    """A season's events and districts, and each event's teams, matches and results."""
+    """A season's events, with their teams, matches and results, and its districts."""
     season = int(context.partition_key)
     ongoing_on = datetime.now(UTC).date() if config.ongoing_only else None
     # A live sync runs again within a minute, so it does not need to retry.

@@ -11,6 +11,7 @@ class Endpoint(StrEnum):
     TEAMS = "/teams/{page}"
     EVENTS = "/events/{year}"
     DISTRICTS = "/districts/{year}"
+    DISTRICT_RANKINGS = "/district/{district_key}/rankings"
     EVENT_TEAMS = "/event/{event_key}/teams/keys"
     EVENT_MATCHES = "/event/{event_key}/matches"
     EVENT_RANKINGS = "/event/{event_key}/rankings"

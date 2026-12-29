@@ -164,13 +164,20 @@ def event_keys(season: int, ongoing_on: date | None = None) -> list[str]:
     return sorted(event["key"] for event in events)
 
 
+def district_keys(season: int) -> list[str]:
+    """Stored districts of a season."""
+    districts = _latest_json(Endpoint.DISTRICTS.path(year=season), season) or []
+    return sorted(district["key"] for district in districts)
+
+
 def fetch_season(
     client: TBAClient, season: int, ongoing_on: date | None = None
 ) -> tuple[Counter[int], int]:
-    """Fetch a season's events and districts, then every endpoint for each event.
+    """Fetch a season's events and districts, then every endpoint for each of them.
 
-    `ongoing_on` limits the second step to events ongoing on that date. Also returns
-    the number of events. Raises for failed requests only after trying them all.
+    `ongoing_on` limits the events in the second step to those ongoing on that date, but
+    not the districts. Also returns the number of events. Raises for failed requests only
+    after trying them all.
     """
     counts, errors = _fetch(
         client,
@@ -181,7 +188,7 @@ def fetch_season(
         season,
     )
     keys = event_keys(season, ongoing_on)
-    event_counts, event_errors = _fetch(
+    detail_counts, detail_errors = _fetch(
         client,
         [
             (endpoint, endpoint.path(event_key=key))
@@ -193,8 +200,15 @@ def fetch_season(
                 Endpoint.EVENT_ALLIANCES,
                 Endpoint.EVENT_AWARDS,
             )
+        ]
+        + [
+            (
+                Endpoint.DISTRICT_RANKINGS,
+                Endpoint.DISTRICT_RANKINGS.path(district_key=key),
+            )
+            for key in district_keys(season)
         ],
         season,
     )
-    _raise_failed(errors + event_errors)
-    return counts + event_counts, len(keys)
+    _raise_failed(errors + detail_errors)
+    return counts + detail_counts, len(keys)
