@@ -250,6 +250,55 @@ def _clean_districts(tables: Tables) -> None:
     tables["district_rankings"] = [
         row for row in tables["district_rankings"] if row["district_key"] in started
     ]
+    _fix_district_points(tables)
+
+
+def _fix_district_points(tables: Tables) -> None:
+    """Correct points at events, then the totals and ranks that they change."""
+    events = {
+        (row["event_key"], row["team_key"]): row
+        for row in tables["district_ranking_events"]
+    }
+    event_keys = {event_key for event_key, _ in events}
+    dropped = set()
+    changes: dict[tuple[str, str], int] = defaultdict(int)  # by district and team
+    for key, (wrong, right) in overrides.DISTRICT_POINTS.items():
+        if key[0] not in event_keys:
+            continue
+        row = events.get(key)
+        if row is None or any(row[column] != wrong[column] for column in wrong):
+            _outdated(f"{' '.join(key)} district points")
+            continue
+        before = row["total_points"]
+        if right is None:
+            dropped.add(key)
+            after = 0
+        else:
+            row.update(right)
+            after = row["total_points"] = sum(
+                row[f"{kind}_points"] for kind in ("qual", "alliance", "elim", "award")
+            )
+        changes[row["district_key"], row["team_key"]] += after - before
+    if not changes:
+        return
+
+    tables["district_ranking_events"] = [
+        row
+        for row in tables["district_ranking_events"]
+        if (row["event_key"], row["team_key"]) not in dropped
+    ]
+    changed = {district_key for district_key, _ in changes}
+    for (district_key,), rows in _group(
+        tables["district_rankings"], "district_key"
+    ).items():
+        if district_key not in changed:
+            continue
+        for row in rows:
+            row["point_total"] += changes.get((district_key, row["team_key"]), 0)
+        # Ties stay in TBA's order, as its tiebreakers are not in the rankings.
+        rows.sort(key=lambda row: (-row["point_total"], row["rank"]))
+        for rank, row in enumerate(rows, start=1):
+            row["rank"] = rank
 
 
 def _webcast_date(value: str, event: Row) -> str | None:

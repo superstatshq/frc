@@ -280,6 +280,8 @@ PICKS: dict[tuple[str, int], Change] = {
     ("2013pahat", 2): ("frc3947", "frc3974"),
     ("2013txda", 2): ("frc2931", "frc2936"),
     ("2013wimi", 1): ("frc3962", "frc3692"),
+    ("2014miesc", 2): ("frc3322", "frc2851"),
+    ("2014misou", 6): ("frc2048", "frc1701"),
     ("2014nyli", 1): ("frc204", "frc2487"),
     ("2014nyli", 2): ("frc2872", "frc514"),
     ("2014nyli", 3): ("frc1156", "frc263"),
@@ -288,4 +290,32 @@ PICKS: dict[tuple[str, int], Change] = {
     ("2014nyli", 8): ("frc2487", "frc204"),
     ("2015micmp", 16): ("frc3542", "frc3452"),
     ("2015txri", 6): ("frc3735", "frc2585"),
+}
+
+# District points that TBA gave by the wrong picks in `PICKS`: to a team that was not at
+# the event, or to no team. By event and team, with only the columns that change, or None
+# to drop the row. Two rows took the place of the team's real second event.
+DISTRICT_POINTS: dict[tuple[str, str], tuple[dict[str, Any], dict[str, Any] | None]] = {
+    ("2010mi", "frc397"): ({"alliance_points": 0}, {"alliance_points": 13}),
+    ("2010oc", "frc1250"): ({"alliance_points": 0}, {"alliance_points": 13}),
+    ("2012migl", "frc3452"): ({"alliance_points": 0}, {"alliance_points": 12}),
+    ("2013pahat", "frc3974"): ({"alliance_points": 0}, {"alliance_points": 15}),
+    ("2014miesc", "frc2851"): ({"alliance_points": 0}, {"alliance_points": 15}),
+    ("2014miesc", "frc3322"): (
+        {"qual_points": 0, "alliance_points": 15, "elim_points": 0, "award_points": 0},
+        {
+            "event_key": "2014miliv",
+            "qual_points": 19,
+            "alliance_points": 15,
+            "elim_points": 10,
+            "award_points": 5,
+        },
+    ),
+    ("2014misou", "frc1701"): ({"alliance_points": 0}, {"alliance_points": 6}),
+    ("2014misou", "frc2048"): (
+        {"qual_points": 0, "alliance_points": 6, "elim_points": 0, "award_points": 0},
+        {"event_key": "2014miliv", "qual_points": 8, "alliance_points": 0},
+    ),
+    ("2015micmp", "frc3452"): ({"alliance_points": 0}, {"alliance_points": 24}),
+    ("2015micmp", "frc3542"): ({"qual_points": 0, "alliance_points": 24}, None),
 }
