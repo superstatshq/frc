@@ -51,13 +51,10 @@ class Written:
     changed: bool
 
 
-def _write(
-    table: lake.Table, rows: list[Row], fetched: int, season: int | None = None
-) -> Written:
-    """Replace a table or season, dropping repeated keys and invalid rows.
-
-    `fetched` is the number of rows before cleaning.
-    """
+def _validate(
+    table: lake.Table, rows: list[Row], season: int | None = None
+) -> pl.DataFrame:
+    """Rows as a sorted frame, dropping repeated keys and invalid rows."""
     schema = table.schema
     frame = pl.DataFrame(rows, infer_schema_length=None)
     if frame.is_empty():
@@ -72,8 +69,16 @@ def _write(
             logger.warning("%s: dropped %d repeated keys", table.name, repeated)
         if counts := failures.counts():
             logger.warning("%s: dropped invalid rows: %s", table.name, counts)
-    valid = valid.sort(schema.primary_key())
+    return valid.sort(schema.primary_key())
 
+
+def _write(
+    table: lake.Table, valid: pl.DataFrame, fetched: int, season: int | None = None
+) -> Written:
+    """Replace a table or season, unless its data is the same.
+
+    `fetched` is the number of rows before cleaning.
+    """
     delta = lake.table(table)
     stored = pl.scan_delta(delta)
     options = {}
@@ -91,7 +96,7 @@ def build_teams() -> Written:
     """Rebuild `silver.teams`."""
     bodies = _current_bodies(None).values()
     rows = [clean.clean_team(row) for row in reshape.teams(bodies)]
-    return _write(TEAMS, rows, len(rows))
+    return _write(TEAMS, _validate(TEAMS, rows), len(rows))
 
 
 def build_season(year: int) -> Iterator[tuple[lake.Table, Written]]:
@@ -106,6 +111,11 @@ def build_season(year: int) -> Iterator[tuple[lake.Table, Written]]:
     }
     fetched = {name: len(table_rows) for name, table_rows in rows.items()}
     cleaned = clean.clean_season(year, rows, datetime.now(UTC).date())
-    for table in SEASON_TABLES:
+    # Validate every table before writing any, so that an error leaves all unchanged.
+    frames = {
+        table: _validate(table, cleaned[table.name.removeprefix("silver.")], year)
+        for table in SEASON_TABLES
+    }
+    for table, frame in frames.items():
         name = table.name.removeprefix("silver.")
-        yield table, _write(table, cleaned[name], fetched[name], year)
+        yield table, _write(table, frame, fetched[name], year)
